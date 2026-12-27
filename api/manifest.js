@@ -19,18 +19,27 @@ export default async function handler(req, res) {
   }
 
   try {
-    const response = await fetch(
-      `${SUPABASE_URL}/rest/v1/online_store_settings?slug=eq.${encodeURIComponent(slug)}&select=store_name,logo_url,slug,primary_color,description&limit=1`,
-      {
-        headers: {
-          'apikey': SUPABASE_KEY,
-          'Authorization': `Bearer ${SUPABASE_KEY}`
+    const edgeBase = (process.env.STOREFRONT_EDGE_URL || '').trim().replace(/\/+$/, '');
+    let response;
+    if (edgeBase) {
+      response = await fetch(`${edgeBase}/v1/stores/${encodeURIComponent(slug)}/manifest`);
+    }
+    if (!response || !response.ok) {
+      response = await fetch(
+        `${SUPABASE_URL}/rest/v1/rpc/get_public_store_manifest`,
+        {
+          method: 'POST',
+          headers: {
+            'apikey': SUPABASE_KEY,
+            'Authorization': `Bearer ${SUPABASE_KEY}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ p_slug: slug })
         }
-      }
-    );
+      );
+    }
 
-    const data = await response.json();
-    const store = (data && data.length > 0) ? data[0] : null;
+    const store = response.ok ? await response.json() : null;
 
     const storeName = store ? (store.store_name || 'كافي أونلاين') : 'كافي أونلاين';
     const logoUrl = store ? store.logo_url : null;
